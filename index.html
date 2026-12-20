@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ビンゴ大会</title>
+<meta name="description" content="5×5・1〜100番のビンゴ大会を主催できるサイト。カード登録、自動判定、リーチとビンゴの演出つき。">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23d21f35'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23fff'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffcf33,#2e0a1a);--ink:light-dark(#2b1024,#ffe9b0);--soft:light-dark(#ffe389,#471329);--red:#d21f35;--deep:#a11227;--paper:#fffaf0;--pink:#2b1024;--gold:#ffcf33;--big:"Dela Gothic One","Hiragino Kaku Gothic StdN",sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",Meiryo,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul{margin:0;padding:0}h1,h2{font-family:var(--big);font-weight:400;line-height:1.15}
+h2{font-size:24px}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,3vw)}
+button{font:800 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);cursor:pointer}
+button.line{background:none;color:inherit;box-shadow:inset 0 0 0 2px currentColor}
+button:disabled{opacity:.45;cursor:default}
+input{font:inherit;font-size:16px;color:#2b1024;background:#fff;border:0;border-radius:12px;min-height:44px;padding:8px 14px}
+:focus-visible{outline:3px solid #1673ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header .in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding-block:14px}
+header h1{font-size:clamp(24px,4vw,34px);margin-right:auto}
+nav{display:flex;gap:6px}nav button{background:none;color:inherit}nav button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+#who{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;order:9;width:100%}#rname{overflow-wrap:anywhere}#rid{font:400 22px/1 var(--big);letter-spacing:.04em;margin-right:auto}
+#note{background:var(--ink);color:var(--bg);text-align:center;padding:8px 16px;font-size:14px}
+</style>
+<header><div class="in"><h1>ビンゴ大会</h1>
+<nav role="tablist"><button role="tab" id="tab-game">ゲーム</button><button role="tab" id="tab-cards">カード登録</button></nav>
+<div id="who" hidden><span id="rname"></span><b id="rid"></b><button class="line" id="cp">IDをコピー</button><button class="line" id="cu">URLをコピー</button><button class="line" id="sw">IDを切り替え</button></div>
+<button class="line" id="snd" aria-pressed="true">音 オン</button></div></header>
+<p id="note" role="status">読み込み中です…</p>
+
+<main id="gate" hidden>
+<style>
+.gate{background:var(--red);color:#fff;min-height:60vh}
+.gate .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-block:clamp(24px,5vw,64px);align-items:start}
+.gate form{background:var(--paper);color:#2b1024;border-radius:22px;box-shadow:0 12px 0 var(--deep);padding:clamp(20px,3vw,34px);display:grid;gap:14px}
+.gate label{font-weight:800}.gate input{width:100%;min-height:56px;background:#f1e4cc}
+#gid{font:400 26px/1 var(--big);text-align:center;text-transform:uppercase}
+.gate form button{background:var(--red);color:#fff;min-height:56px;font-size:18px}
+#gmsg{grid-column:1/-1;font-weight:800;min-height:1.6em}
+#past{grid-column:1/-1}#past div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#past button{background:var(--deep);color:#fff;overflow-wrap:anywhere}
+@media(max-width:640px){.gate .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="gate"><div class="in">
+ <form id="mk" autocomplete="off"><h2>はじめて使う</h2><p>自分専用のIDを発行します。カードとゲームの状態は、IDごとに別々に保存されます。</p><label for="gname">大会名（省略できます）</label><input id="gname" maxlength="30" placeholder="例：年末ビンゴ"><button>IDを発行する</button></form>
+ <form id="op" autocomplete="off"><h2>IDを持っている</h2><p>発行済みのIDを入力すると、登録したカードと進行中のゲームが開きます。IDを知っている人は内容を変更できます。</p><label for="gid">ID（8文字）</label><input id="gid" maxlength="12" placeholder="ABCD-2345"><button>開く</button></form>
+ <p id="gmsg" role="status"></p>
+ <div id="past" hidden><h2>この端末で使ったID</h2><div id="pl"></div></div>
+</div></section>
+</main>
+
+<main id="game" hidden>
+<style>
+.stage{background:var(--red);color:#fff}
+.stage .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,4vw,56px);padding-block:clamp(20px,3vw,40px);align-items:center}
+.call{display:grid;justify-items:center;gap:16px;text-align:center}
+#ball{width:clamp(150px,24vw,250px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 26%,#fff6cf 0 7%,#ffd84d 26%,#f5a800 78%,#cf7f00);box-shadow:0 14px 0 var(--deep)}
+#ball span{width:66%;aspect-ratio:1;border-radius:50%;background:#fff;color:#2b1024;display:grid;place-items:center;font:400 clamp(44px,8vw,84px)/1 var(--big)}
+#ball.pop{animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:translateY(-70px) rotate(-50deg) scale(.5)}100%{transform:none}}
+#draw{display:flex;gap:8px;width:100%;max-width:360px}
+#num{flex:1;font:400 26px/1 var(--big);text-align:center;min-height:56px}
+#draw button{min-height:56px;background:var(--gold);color:#2b1024;font-size:18px}
+#msg{min-height:1.6em;font-weight:800}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.recent{font-size:15px}
+#board{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:clamp(3px,.5vw,6px)}
+#board button{min-height:0;padding:0;aspect-ratio:1;border-radius:50%;background:var(--deep);color:#ffdfe0;font-size:clamp(13px,1.5vw,17px)}
+#board .on{background:var(--gold);color:#2b1024}
+#board .last{background:#fff;box-shadow:0 0 0 3px var(--gold)}
+.bh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}
+@media(max-width:700px){.stage .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="stage"><div class="in">
+ <div class="call">
+  <div id="ball"><span id="cur">？</span></div>
+  <form id="draw" autocomplete="off"><input id="num" inputmode="numeric" aria-label="出た番号" placeholder="出た番号"><button>決定</button></form>
+  <p id="msg" role="status"></p>
+  <p class="recent" id="recent"></p>
+  <div class="tools"><button class="line" id="undo">1つ戻す</button><button class="line" id="reset">新しいゲーム</button></div>
+ </div>
+ <div><div class="bh"><h2>番号表</h2><b id="cnt"></b></div><div id="board"></div></div>
+</div></section>
+
+<style>
+.status .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding-block:28px}
+.status ul{list-style:none;margin-top:10px;display:grid;gap:6px}
+.status li{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:12px;padding:8px 14px}
+.status li b{flex:1;overflow-wrap:anywhere}
+.rank{font:400 20px/1 var(--big)}
+.w{display:inline-grid;place-items:center;min-width:36px;height:36px;padding:0 6px;border-radius:18px;background:var(--red);color:#fff;font-weight:800}
+.ws{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:60%}
+@media(max-width:560px){.status .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="status"><div class="in">
+ <div><h2>ビンゴ</h2><ul id="wins"></ul></div>
+ <div><h2>リーチと待ち番号</h2><ul id="reach"></ul></div>
+</div></section>
+
+<style>
+.all{padding-bottom:56px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr));gap:18px;margin-top:14px}
+.card{background:var(--paper);color:#2b1024;border-radius:16px;padding:12px;position:relative}
+.card h3{font-size:17px;line-height:1.3;display:flex;gap:8px;align-items:center;margin-bottom:8px;min-height:30px}
+.card h3 span{flex:1;overflow-wrap:anywhere}
+.card h3 em{font:800 14px/1 inherit;font-style:normal;flex:none;padding:7px 10px;border-radius:14px;background:#f1e4cc;font-size:13px}
+.card.r h3 em{background:var(--red);color:#fff}.card.b h3 em{background:#2b1024;color:var(--gold)}
+.card.r{box-shadow:0 0 0 4px var(--red)}.card.b{background:#fff;box-shadow:0 0 0 5px #2b1024,0 0 0 9px var(--gold)}
+.g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.g i{font-style:normal;font-weight:800;aspect-ratio:1;display:grid;place-items:center;border-radius:9px;background:#f1e4cc;font-size:16px}
+.g i.h{background:var(--gold)}
+.g i.f{font-size:13px}
+.g i.l{background:var(--red);color:#fff}
+.g i.t{box-shadow:inset 0 0 0 3px var(--red);color:var(--red);background:#fff;animation:beat .8s infinite alternate}
+@keyframes beat{to{transform:scale(1.1)}}
+.row{display:flex;gap:8px;margin-top:10px}.row button{flex:1;min-height:44px;font-size:14px;padding:6px}
+.row button{background:#2b1024;color:#fff}.row .line{background:none;color:#2b1024}
+.empty{background:var(--soft);border-radius:16px;padding:28px;text-align:center;margin-top:14px;display:grid;gap:14px;justify-items:center}
+.out{opacity:.6}
+.hd{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+</style>
+<section class="all"><div class="in">
+ <div class="hd"><h2>みんなのカード</h2><div class="tools"><button class="line" id="tr">リーチ演出を試す</button><button class="line" id="tb">ビンゴ演出を試す</button></div></div>
+ <div id="play" class="grid"></div>
+ <div class="empty" id="none"><p id="nt"></p><button id="go">カードを登録する</button></div>
+</div></section>
+</main>
+
+<main id="cards" hidden>
+<style>
+.reg{background:var(--red);color:#fff}
+.reg .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,440px);gap:clamp(20px,5vw,64px);padding-block:clamp(22px,3vw,44px);align-items:center}
+.reg label{font-weight:800;display:block;margin:18px 0 6px}
+#name{width:100%;font-size:20px;min-height:54px}
+.hint{font-size:15px;margin-top:14px;max-width:34em}
+#err{min-height:3.1em;font-weight:800;margin-top:12px}
+.paper{background:var(--paper);border-radius:22px;padding:clamp(12px,2vw,20px);box-shadow:0 12px 0 var(--deep)}
+.ltr{display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font:400 clamp(24px,4vw,34px)/1.4 var(--big);color:var(--red)}
+#cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#cells input,#cells div{width:100%;aspect-ratio:1;min-height:0;padding:0;text-align:center;border-radius:12px;background:#f1e4cc;font-weight:800;font-size:clamp(18px,3.4vw,26px)}
+#cells div{display:grid;place-items:center;background:var(--gold);color:#2b1024;font-size:15px}
+#cells input.bad{background:var(--red);color:#fff}
+.reg .tools{justify-content:flex-start}
+.reg .tools .main{background:var(--gold);color:#2b1024;font-size:18px;min-height:54px;padding-inline:26px}
+.list{padding-block:28px 56px}
+@media(max-width:760px){.reg .in{grid-template-columns:minmax(0,1fr)}}
+</style>
+<form class="reg" id="form" autocomplete="off"><div class="in">
+ <div><h2 id="ft">カードを1枚登録</h2>
+  <label for="name">参加者の名前</label><input id="name" maxlength="30" placeholder="例：さくら">
+  <p class="hint">左上から横方向に入力します。2けたの番号は自動で次のマスへ進みます。1〜9と10は、入力後にEnterかスペースで進みます。同じ人を2枚以上登録してもかまいません。</p>
+  <p id="err" role="status"></p>
+  <div class="tools"><button class="main" id="save">登録する</button><button type="button" class="line" id="rnd">空きマスをランダムで埋める</button><button type="button" class="line" id="clr">入力を消す</button></div></div>
+ <div class="paper"><div class="ltr" aria-hidden="true"><span>B</span><span>I</span><span>N</span><span>G</span><span>O</span></div><div id="cells"></div></div>
+</div></form>
+<section class="list"><div class="in"><div class="hd"><h2>登録済みのカード <span id="n"></span></h2><button class="line" id="wipe">全カードを削除</button></div><div class="grid" id="mine"></div><p class="empty" id="none2">1枚目を登録すると、ここに並びます。</p></div></section>
+</main>
+
+<style>
+#fx{position:fixed;inset:0;z-index:9;overflow:hidden;display:grid;place-items:center;text-align:center;cursor:pointer;color:#fff}
+#fx .bg{position:absolute;inset:0}
+#fx.reach .bg{background:repeating-linear-gradient(115deg,#d21f35 0 60px,#a11227 60px 120px);inset:0 -240px;animation:slide .9s linear infinite}
+@keyframes slide{to{transform:translateX(132px)}}
+#fx.bingo .bg{inset:-60vmax;background:repeating-conic-gradient(#ffcf33 0 10deg,#ff9d1c 10deg 20deg);animation:spin 24s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+#fx.bingo{color:#2b1024}
+#fx .box{position:relative;width:100%;padding:26px 16px}
+#fx.reach .box{background:#2b1024;animation:cut .35s cubic-bezier(.2,1.2,.4,1)}
+@keyframes cut{from{transform:translateX(-100%) skewX(-20deg)}}
+#fx .word{font:400 clamp(58px,15vw,170px)/1.1 var(--big);color:var(--gold);animation:slam .5s cubic-bezier(.2,1.5,.4,1) both}
+#fx.bingo .word{color:#d21f35;-webkit-text-stroke:clamp(6px,1.2vw,14px) #fff;paint-order:stroke fill}
+@keyframes slam{from{transform:scale(3);opacity:0}}
+#fx ul{list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 34px;max-width:1100px;margin:10px auto 0;max-height:50vh;overflow:hidden}
+#fx li{font:400 clamp(24px,5vw,54px)/1.25 var(--big);overflow-wrap:anywhere;animation:up .45s .3s both}
+#fx li small{display:block;font:800 clamp(16px,2.4vw,24px)/1.4 "M PLUS Rounded 1c",sans-serif}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+#fx s{position:absolute;top:-30px;width:12px;height:20px;animation:fall linear infinite}
+@keyframes fall{to{transform:translate(40px,110vh) rotate(900deg)}}
+dialog{border:0;border-radius:18px;background:var(--paper);color:#2b1024;padding:24px;max-width:min(420px,90vw)}
+dialog::backdrop{background:#2b1024b0}dialog p{margin-bottom:18px;overflow-wrap:anywhere}
+dialog .tools button{background:var(--red);color:#fff}dialog .tools .line{background:none;color:#2b1024}
+</style>
+<div id="fx" hidden role="alert"></div>
+<dialog id="dlg"><p id="dq"></p><div class="tools"><button class="line" id="dn">やめる</button><button id="dy"></button></div></dialog>
+
+<script src="firebase-app-compat.js"></script>
+<script src="firebase-firestore-compat.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const ls={get(k,d){try{return JSON.parse(localStorage.getItem('bingo-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('bingo-'+k,JSON.stringify(v))}catch{}}};
+const LINES=[];for(let r=0;r<5;r++){LINES.push([0,1,2,3,4].map(c=>r*5+c));LINES.push([0,1,2,3,4].map(c=>c*5+r))}LINES.push([0,6,12,18,24],[4,8,12,16,20]);
+let room=null,ses=null,subs=[],cards=[],draws=[],db=null,local=false,gotC=false,gotG=false,pending=0,saved=[],chain=Promise.resolve(),editing=null;
+const ready=()=>!!room&&(local||(gotC&&gotG)),key=k=>k+'-'+room.id,path=k=>'rooms/'+room.id+'/'+k,fmt=i=>i.slice(0,4)+'-'+i.slice(4);
+
+// ---- 判定（nums は25要素、中央は0=FREE）
+function judge(c,ds){const s=new Set(ds);s.add(0);let done=[],wait=[],left=5;
+  for(const l of LINES){const m=l.filter(i=>!s.has(c.nums[i]));left=Math.min(left,m.length);if(!m.length)done.push(l);else if(m.length===1)wait.push(m[0])}
+  return{s,done,wait,left,nums:[...new Set(wait.map(i=>c.nums[i]))].sort((a,b)=>a-b)}}
+function table(all){
+  const seen={},lab={};for(const{id,name:k}of cards){seen[k]=(seen[k]||0)+1;lab[id]=seen[k]>1?`${k}（${seen[k]}枚目）`:k}
+  const t=cards.filter(c=>all||!c.off).map(c=>{const j=judge(c,draws);let at=0;if(j.done.length){at=1;while(!judge(c,draws.slice(0,at)).done.length)at++}return{c,...j,at,label:lab[c.id]}});
+  for(const x of t)x.rank=x.at?1+t.filter(y=>y.at&&y.at<x.at).length:0;
+  return t}
+const word=n=>n>=4?`${n}本リーチ`:['','リーチ','ダブルリーチ','トリプルリーチ'][n];
+
+// ---- 描画
+function grid(x,play){return '<div class="g">'+x.c.nums.map((n,i)=>{
+  if(!play)return `<i class="${i===12?'h f':''}">${i===12?'FREE':esc(n)}</i>`;
+  const k=x.done.some(l=>l.includes(i))?'l':x.s.has(n)?'h':!x.at&&x.wait.includes(i)?'t':'';
+  return `<i class="${k}${i===12?' f':''}">${i===12?'FREE':esc(n)}</i>`}).join('')+'</div>'}
+function render(){
+  const t=table(),last=draws.at(-1),set=new Set(draws);
+  $('cur').textContent=last??'？';$('cnt').textContent=`${draws.length}個目 / 100`;
+  $('recent').textContent=draws.length>1?'これまで：'+draws.slice(-7,-1).reverse().join('・'):'';
+  $('undo').disabled=$('reset').disabled=!draws.length;
+  [...$('board').children].forEach((b,i)=>{const n=i+1;b.className=n===last?'on last':set.has(n)?'on':'';b.setAttribute('aria-pressed',set.has(n))});
+  const w=t.filter(x=>x.at).sort((a,b)=>a.at-b.at),r=t.filter(x=>!x.at&&x.wait.length).sort((a,b)=>b.wait.length-a.wait.length);
+  $('wins').innerHTML=w.map(x=>`<li><span class="rank">${x.rank}位</span><b>${esc(x.label)}</b><span>${x.at}個目${x.done.length>1?`・${x.done.length}列`:''}</span></li>`).join('')||'<li>まだいません</li>';
+  $('reach').innerHTML=r.map(x=>`<li><b>${esc(x.label)}</b><span class="ws">${x.nums.map(n=>`<span class="w">${esc(n)}</span>`).join('')}</span></li>`).join('')||'<li>まだいません</li>';
+  $('play').innerHTML=[...t].sort((a,b)=>(a.at||999)-(b.at||999)||a.left-b.left||b.wait.length-a.wait.length).map(x=>`<article class="card ${x.at?'b':x.wait.length?'r':''}"><h3><span>${esc(x.label)}</span><em>${x.at?`${x.rank}位 ビンゴ`:x.wait.length?word(x.wait.length):`あと${x.left}つ`}</em></h3>${grid(x,1)}</article>`).join('');
+  $('mine').innerHTML=table(1).map(x=>`<article class="card"><h3><span>${esc(x.label)}</span><em>${x.c.off?'お休み':'参加中'}</em></h3><div class="${x.c.off?'out':''}">${grid(x)}</div><div class="row"><button class="line" data-o="${esc(x.c.id)}">${x.c.off?'参加にする':'お休みにする'}</button></div><div class="row"><button data-e="${esc(x.c.id)}">編集</button><button class="line" data-d="${esc(x.c.id)}">削除</button></div></article>`).join('');
+  $('none').hidden=!!t.length||!ready();$('none2').hidden=!!cards.length||!ready();$('nt').textContent=cards.length?'参加中のカードがありません。登録済みのカードを「参加にする」に切り替えてください。':'まだカードがありません。参加者のカードを登録すると、ここに並びます。';$('n').textContent=cards.length?`${cards.length}枚（参加中${t.length}枚）`:'';$('wipe').hidden=!cards.length;
+}
+
+// ---- 音
+let ac,snd=ls.get('snd',true);
+function tone(seq,type='square'){if(!snd)return;try{ac??=new AudioContext();ac.resume();let t=ac.currentTime+.02;for(const[f,d]of seq){for(const q of[].concat(f)){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=q;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.001,t+d*1.6);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d*1.7)}t+=d}}catch{}}
+const SE={ball:()=>tone([[660,.07],[990,.12]],'triangle'),reach:()=>tone([[440,.09],[587,.09],[440,.09],[587,.09],[[880,1109],.4]]),bingo:()=>tone([[523,.12],[659,.12],[784,.12],[[1047,784],.3],[880,.12],[[1047,1319,1568],.8]])};
+const sl=()=>{$('snd').textContent=snd?'音 オン':'音 オフ';$('snd').setAttribute('aria-pressed',snd)};sl();
+$('snd').onclick=()=>{snd=!snd;ls.set('snd',snd);sl();if(snd)SE.ball()};
+
+// ---- 演出
+let queue=[],timer;
+function next(){clearTimeout(timer);const e=queue.shift(),f=$('fx');if(!e){f.hidden=true;f.innerHTML='';return}
+  f.className=e.kind;f.hidden=false;const col=['#d21f35','#fff','#1673ff','#13a05a','#2b1024'];
+  f.innerHTML='<div class="bg"></div>'+(e.kind==='bingo'&&!matchMedia('(prefers-reduced-motion:reduce)').matches?Array.from({length:60},(_,i)=>`<s style="left:${Math.random()*100}%;background:${col[i%5]};animation-duration:${2+Math.random()*2.5}s;animation-delay:-${Math.random()*3}s"></s>`).join(''):'')
+   +`<div class="box"><div class="word">${e.kind==='bingo'?'ビンゴ！':'リーチ！'}</div><ul>${e.who.slice(0,8).map(x=>`<li>${esc(x[0])}<small>${esc(x[1])}</small></li>`).join('')}${e.who.length>8?`<li>ほか${e.who.length-8}人</li>`:''}</ul></div>`;
+  SE[e.kind]();timer=setTimeout(next,e.kind==='bingo'?5500:3200)}
+function show(q){queue=q;next()}
+$('fx').onclick=next;addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('fx').hidden)next()});
+$('tr').onclick=()=>show([{kind:'reach',who:[['テスト','待ち番号 77']]}]);
+$('tb').onclick=()=>show([{kind:'bingo',who:[['テスト','1位']]}]);
+function announce(){
+  const prev=draws.slice(0,-1),R=[],B=[],M=[];
+  for(const x of table()){const p=judge(x.c,prev);
+    if(x.done.length&&!p.done.length)B.push([x.label,`${x.rank}位・${draws.length}個目${x.done.length>1?`・${x.done.length}列同時`:''}`]);
+    else if(!x.done.length&&x.wait.length>p.wait.length)R.push([x.label,`${word(x.wait.length)}　待ち番号 ${x.nums.join('・')}`]);
+    else if(x.done.length>p.done.length)M.push(`${x.label}が${x.done.length}列目を達成`)}
+  const q=[];if(R.length)q.push({kind:'reach',who:R});if(B.length)q.push({kind:'bingo',who:B});
+  if(M.length)$('msg').textContent=M.join('、');
+  if(q.length)show(q);else{show([]);SE.ball()}}
+function setDraws(d,loud){const same=d.length===draws.length&&d.every((n,i)=>n===draws[i]);if(same)return;
+  const grew=d.length>draws.length;draws=d;render();
+  if(loud&&grew){const b=$('ball');b.classList.remove('pop');void b.offsetWidth;b.classList.add('pop');announce()}else if(!grew)show([])}
+
+// ---- 保存
+const deny='保存できませんでした。通信状態を確認して、もう一度お試しください。';
+function put(d){
+  if(!ready())return $('msg').textContent='読み込みが終わるまでお待ちください。';
+  $('msg').textContent='';setDraws(d,true);
+  if(local)return ls.set(key('draws'),d);
+  const me=ses,doc=path('game/state');
+  pending++;chain=chain.then(()=>db.doc(doc).set({draws:d})).then(()=>{if(me!==ses)return;saved=d;pending--},()=>{if(me!==ses)return;pending--;if(!pending)setDraws(saved,false);$('msg').textContent=deny});
+}
+async function saveCard(c){const me=ses;if(!local)await db.doc(path('cards/'+c.id)).set(c);if(me!==ses)return;const i=cards.findIndex(x=>x.id===c.id);cards=i<0?[...cards,c]:cards.with(i,c);if(local)ls.set(key('cards'),cards);render()}
+async function delCards(ids){const me=ses;try{for(const id of ids){if(!local)await db.doc(path('cards/'+id)).delete();if(me!==ses)return;cards=cards.filter(c=>c.id!==id)}}catch{ask(deny,'閉じる')}if(local)ls.set(key('cards'),cards);render()}
+const okCard=c=>c&&typeof c.name==='string'&&Array.isArray(c.nums)&&c.nums.length===25;
+const order=a=>a.filter(okCard).sort((x,y)=>(x.at||0)-(y.at||0));
+
+// ---- 番号入力
+const norm=s=>s.normalize('NFKC').replace(/\D/g,'');
+function call(n){if(!(n>=1&&n<=100))return $('msg').textContent='1〜100の番号を入力してください。';
+  if(draws.includes(n))return $('msg').textContent=`${n}はもう出ています。`;put([...draws,n])}
+$('draw').onsubmit=e=>{e.preventDefault();const v=norm($('num').value);if(!v){if(!$('fx').hidden)next();return}call(+v);$('num').value='';$('num').focus()};
+$('board').innerHTML=Array.from({length:100},(_,i)=>`<button>${i+1}</button>`).join('');
+$('board').onclick=async e=>{if(e.target===e.currentTarget)return;const n=+e.target.textContent;if(!draws.includes(n))call(n);else if(await ask(`${n}を出ていないことにしますか？`,'取り消す'))put(draws.filter(x=>x!==n))};
+$('undo').onclick=()=>put(draws.slice(0,-1));
+$('reset').onclick=async()=>{if(await ask('出た番号をすべて消して、新しいゲームを始めますか？登録したカードは残ります。','新しく始める'))put([])};
+function ask(q,yes){return new Promise(r=>{const d=$('dlg');$('dq').textContent=q;$('dy').textContent=yes;$('dy').onclick=()=>{d.close();r(true)};$('dn').onclick=()=>d.close();d.onclose=()=>r(false);d.showModal()})}
+
+// ---- カード登録
+$('cells').innerHTML=Array.from({length:25},(_,i)=>i===12?'<div>FREE</div>':`<input id="c${i}" inputmode="numeric" aria-label="${Math.floor(i/5)+1}行${i%5+1}列">`).join('');
+const cells=[...$('cells').querySelectorAll('input')];
+const vals=()=>cells.map(c=>norm(c.value));
+const draft=()=>room&&ls.set(key('draft'),{name:$('name').value,v:vals(),editing});
+function check(){const v=vals(),bad=[];cells.forEach((c,i)=>{const n=+v[i],b=v[i]!==''&&(n<1||n>100||v.indexOf(v[i])!==i||v.lastIndexOf(v[i])!==i);c.classList.toggle('bad',b);if(b)bad.push(v[i])});
+  $('err').textContent=bad.length?`赤いマスを確認してください。番号は1〜100で、同じ番号は使えません（${[...new Set(bad)].join('、')}）。`:'';return bad.length===0}
+const go=i=>{const c=cells[i];if(c){c.focus();c.select()}else if(i>=24)$('save').focus()};
+function typed(i){const c=cells[i];let v=String(norm(c.value)).replace(/^0+/,'');
+  if(/^10[1-9]/.test(v)){c.value='10';if(cells[i+1]){go(i+1);cells[i+1].value=v.slice(2)}}
+  else{c.value=v;if(v.length>2||(v.length===2&&v!=='10'))go(i+1)}
+  check();draft()}
+cells.forEach((c,i)=>{
+  c.addEventListener('input',e=>{if(!e.isComposing)typed(i)});c.addEventListener('compositionend',()=>typed(i));
+  c.onfocus=()=>c.select();
+  c.onkeydown=e=>{if(e.isComposing)return;const k=e.key,col=i+(i>=12);
+    if(k==='Enter'||k===' '){e.preventDefault();go(i+1)}
+    else if(k==='Backspace'&&!c.value&&i){e.preventDefault();go(i-1)}
+    else if(k==='ArrowRight'&&i<23){e.preventDefault();go(i+1)}else if(k==='ArrowLeft'&&i){e.preventDefault();go(i-1)}
+    else if(k==='ArrowDown'||k==='ArrowUp'){e.preventDefault();let t=col+(k==='ArrowDown'?5:-5);if(t===12)t+=k==='ArrowDown'?5:-5;$('c'+t)?.focus()}};
+  c.onpaste=e=>{const a=e.clipboardData.getData('text').normalize('NFKC').match(/\d+/g);if(!a)return;e.preventDefault();a.slice(0,24-i).forEach((n,k)=>cells[i+k].value=+n);check();draft();go(Math.min(i+a.length,24))}});
+$('name').oninput=draft;$('name').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();go(0)}};
+function fill(name,v,id){editing=id||null;$('name').value=name;cells.forEach((c,i)=>c.value=v[i]??'');$('ft').textContent=id?'カードを編集':'カードを1枚登録';$('save').textContent=id?'変更を保存':'登録する';$('clr').textContent=id?'編集をやめる':'入力を消す';check();draft()}
+$('clr').onclick=()=>fill('',[]);
+$('rnd').onclick=()=>{const v=vals(),u=new Set(v.map(Number)),p=[];for(let n=1;n<=100;n++)if(!u.has(n))p.push(n);cells.forEach((c,i)=>{if(!v[i])c.value=p.splice(Math.floor(Math.random()*p.length),1)[0]});check();draft()};
+$('form').onsubmit=async e=>{e.preventDefault();const er=$('err'),name=$('name').value.trim(),v=vals();
+  if(!ready())return er.textContent='読み込みが終わるまでお待ちください。';
+  if(!name){er.textContent='参加者の名前を入力してください。';return $('name').focus()}
+  if(!check())return;const m=v.filter(x=>!x).length;if(m){er.textContent=`あと${m}マス入力してください。`;return go(v.indexOf(''))}
+  const nums=v.map(Number);nums.splice(12,0,0);const old=cards.find(c=>c.id===editing);
+  const twin=cards.find(c=>c.id!==editing&&c.nums.every((n,i)=>n===nums[i]));
+  if(twin&&!await ask(`${twin.name}さんのカードとまったく同じ番号です。このまま登録しますか？`,'登録する'))return;
+  $('save').disabled=true;
+  try{await saveCard({...old,id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,nums,at:old?.at||Date.now()});fill('',[]);er.textContent=`${name}さんのカードを${old?'更新':'登録'}しました。`;$('name').focus()}
+  catch{er.textContent=deny}$('save').disabled=false};
+$('mine').onclick=async e=>{const{e:ed,d,o}=e.target.dataset,c=cards.find(x=>x.id===(ed||d||o));if(!c)return;
+  if(o){e.target.disabled=true;return saveCard({...c,off:!c.off}).catch(()=>{render();ask(deny,'閉じる')})}
+  if(ed){fill(c.name,c.nums.filter((_,i)=>i!==12),c.id);$('form').scrollIntoView();$('name').focus()}
+  else if(await ask(`${c.name}さんのカードを削除しますか？元に戻せません。`,'削除する')){if(editing===c.id)fill('',[]);delCards([c.id])}};
+$('wipe').onclick=async()=>{if(await ask(`このIDに登録済みの${cards.length}枚をすべて削除しますか？元に戻せません。`,'すべて削除'))delCards(cards.map(c=>c.id))};
+
+// ---- 画面切り替え
+function view(){const c=location.hash==='#cards';$('gate').hidden=!!room||!(db||local);$('who').hidden=document.querySelector('nav').hidden=!room;$('game').hidden=c||!room;$('cards').hidden=!c||!room;$('tab-game').setAttribute('aria-selected',!c);$('tab-cards').setAttribute('aria-selected',c)}
+const to=h=>{location.hash=h;view();scrollTo(0,0)};
+$('tab-game').onclick=()=>to('game');$('tab-cards').onclick=$('go').onclick=()=>{to('cards');$('name').focus()};addEventListener('hashchange',view);
+
+// ---- 起動
+const note=t=>{$('note').textContent=t;$('note').hidden=!t};
+const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',newId=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>AB[b%32]).join('');
+const base=()=>local?(window.FIREBASE_CONFIG?.projectId?'データベースに接続できないため、':'config.jsが未設定のため、')+'この端末のブラウザだけに保存しています。ほかの端末からは開けません。':'';
+async function find(id){if(local)return ls.get('room-'+id,null);const s=await db.doc('rooms/'+id).get();if(!s.exists&&s.metadata?.fromCache)throw 0;return s.exists?s.data():null}
+function past(){const l=ls.get('past',[]);$('past').hidden=!l.length;$('pl').innerHTML=l.map(x=>`<button data-id="${esc(x.id)}">${esc(fmt(x.id))}${x.name?`　${esc(x.name)}`:''}</button>`).join('')}
+function leave(){subs.forEach(f=>{try{f()}catch{}});subs=[];room=null;ses={};cards=[];draws=[];saved=[];pending=0;gotC=gotG=false;show([]);$('msg').textContent='';fill('',[])}
+function enter(id,name){
+  leave();const me=ses;room={id,name};ls.set('room',id);ls.set('past',[{id,name},...ls.get('past',[]).filter(x=>x.id!==id)].slice(0,12));
+  $('rid').textContent=fmt(id);$('rname').textContent=name||'';$('gmsg').textContent='';
+  const dr=ls.get(key('draft'),null);if(dr)fill(dr.name||'',dr.v||[],dr.editing);
+  if(local){cards=order(ls.get(key('cards'),[]));draws=ls.get(key('draws'),[]);note(base());view();return render()}
+  note('読み込み中です…');view();render();
+  const slow=setTimeout(()=>me===ses&&note('読み込みに時間がかかっています。通信状態を確認してください。'),10000);
+  const ok=()=>{if(ready()){clearTimeout(slow);note('')}render()};
+  const bad=()=>{clearTimeout(slow);if(me===ses)note('データを読み込めませんでした。ページを開き直してください。')};
+  subs=[db.collection(path('cards')).onSnapshot(s=>{if(me!==ses)return;cards=order(s.docs.map(d=>({...d.data(),id:d.id})));if(!s.metadata?.fromCache)gotC=true;ok()},bad),
+   db.doc(path('game/state')).onSnapshot(s=>{if(me!==ses||pending)return;const d=(s.exists&&s.data().draws||[]).filter(n=>Number.isInteger(n)),was=gotG;saved=d;setDraws(d,was);if(!s.metadata?.fromCache)gotG=true;ok()},bad)];
+}
+async function open(raw){const id=raw.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,''),m=$('gmsg');
+  if(id.length!==8)return m.textContent='IDは8文字です。もう一度確認してください。';
+  m.textContent='確認しています…';
+  try{const d=await find(id);if(!d)return m.textContent=`ID「${fmt(id)}」は見つかりませんでした。`;enter(id,d.name||'')}catch{m.textContent='IDを確認できませんでした。通信状態を確認してください。'}}
+$('op').onsubmit=e=>{e.preventDefault();open($('gid').value)};
+$('pl').onclick=e=>{if(e.target.dataset.id)open(e.target.dataset.id)};
+$('mk').onsubmit=async e=>{e.preventDefault();const b=e.submitter||$('mk').querySelector('button'),name=$('gname').value.trim();b.disabled=true;$('gmsg').textContent='発行しています…';
+  try{let id;do id=newId();while(await find(id));const d={name,at:Date.now()};if(local)ls.set('room-'+id,d);else await db.doc('rooms/'+id).set(d);
+    $('gname').value='';location.hash='cards';enter(id,name);ask(`IDを発行しました：${fmt(id)}　次回このIDを入力すると、登録したカードとゲームの続きが開きます。控えておいてください。`,'確認しました')}
+  catch{$('gmsg').textContent='IDを発行できませんでした。'+deny.replace('保存できませんでした。','')}b.disabled=false};
+$('sw').onclick=()=>{leave();location.hash='game';ls.set('room','');note(base());past();view();$('gid').value='';scrollTo(0,0)};
+function copy(b,text){const was=b.dataset.t??=b.textContent;navigator.clipboard.writeText(text).then(()=>b.textContent='コピーしました',()=>ask(text,'閉じる'));setTimeout(()=>b.textContent=was,1600)}
+$('cp').onclick=()=>copy($('cp'),fmt(room.id));
+$('cu').onclick=()=>copy($('cu'),location.href.split('#')[0]+'#id='+room.id);
+const linked=()=>/^#id=([A-Za-z0-9-]+)$/.exec(location.hash)?.[1];
+addEventListener('hashchange',()=>{const l=linked();if(l)open(l)});
+view();
+// Firestore に接続する。書き込みは通信が切れていても端末側で待機し、復帰後に自動で送信される
+function connect(){
+  const c=window.FIREBASE_CONFIG;if(!c?.projectId||!c.apiKey)return null;
+  firebase.initializeApp(c);const f=firebase.firestore();
+  const wait=p=>Promise.race([p,new Promise(r=>setTimeout(r,8000,'late'))]).then(v=>{if(v==='late'){note('通信待ちです。接続が戻ると自動で保存されるので、このページを閉じないでください。');p.then(()=>note(''),()=>note(deny))}});
+  return{doc:p=>{const d=f.doc(p);return{get:()=>d.get(),set:v=>wait(d.set(v)),delete:()=>wait(d.delete()),onSnapshot:(a,b)=>d.onSnapshot({includeMetadataChanges:true},a,b)}},
+    collection:p=>({onSnapshot:(a,b)=>f.collection(p).onSnapshot({includeMetadataChanges:true},a,b)})}}
+(async()=>{
+  try{db=connect()}catch{db=null}
+  if(!db)local=true;note(base());past();view();
+  const l=linked()||ls.get('room','');if(l)open(l);
+})();
+}
+</script>
+</body>
+</html>

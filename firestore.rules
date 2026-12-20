@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{room} {
+      function okId() { return room.matches('^[A-HJ-NP-Z2-9]{8}$'); }
+
+      // IDを知っている人だけが開ける。IDの一覧は誰にも見せない。
+      allow get: if okId();
+      allow create: if okId()
+        && request.resource.data.keys().hasOnly(['name', 'at'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.at is number;
+
+      match /cards/{card} {
+        allow read, delete: if okId();
+        allow create, update: if okId()
+          && card.size() <= 40
+          && request.resource.data.keys().hasOnly(['id', 'name', 'nums', 'at', 'off'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 30
+          && request.resource.data.nums is list
+          && request.resource.data.nums.size() == 25
+          && request.resource.data.at is number
+          && request.resource.data.get('off', false) is bool;
+      }
+
+      match /game/state {
+        allow get: if okId();
+        allow create, update: if okId()
+          && request.resource.data.keys().hasOnly(['draws'])
+          && request.resource.data.draws is list
+          && request.resource.data.draws.size() <= 100;
+      }
+    }
+  }
+}
