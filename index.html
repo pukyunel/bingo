@@ -7,6 +7,8 @@
 <meta name="description" content="5×5・1〜100番のビンゴ大会を主催できるサイト。カード登録、自動判定、リーチとビンゴの演出つき。">
 <meta name="robots" content="noindex">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%236d28c9'/%3E%3Ccircle cx='16' cy='16' r='9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#2a1245;--soft:#f3edfb;--red:#6d28c9;--deep:#43158a;--paper:#fff;--gold:#dcc6fa;--rim:#d9c8f0;--big:"Dela Gothic One","Hiragino Kaku Gothic StdN",sans-serif}
@@ -349,21 +351,37 @@ const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',newId=()=>[...crypto.getRandomValues
 const base=()=>local?(window.FIREBASE_CONFIG?.projectId?'データベースに接続できないため、':'config.jsが未設定のため、')+'この端末のブラウザだけに保存しています。ほかの端末からは開けません。':'';
 async function find(id){if(local)return ls.get('room-'+id,null);const s=await db.doc('rooms/'+id).get();if(!s.exists&&s.metadata?.fromCache)throw 0;return s.exists?s.data():null}
 function past(){const l=ls.get('past',[]);$('past').hidden=!l.length;$('pl').innerHTML=l.map(x=>`<button data-id="${esc(x.id)}">${esc(fmt(x.id))}${x.name?`　${esc(x.name)}`:''}</button>`).join('')}
-function leave(){subs.forEach(f=>{try{f()}catch{}});subs=[];room=null;ses={};cards=[];draws=[];gotC=gotG=false;show([]);$('msg').textContent='';fill('',[])}
+// ---- スマホ対策：復帰時のつなぎ直しと、届いていない更新の検出
+let off=false,offT,seen=0,hid=0,busy=false,every=10000,checked=0,lock;
+function offline(v){if(!v){clearTimeout(offT);offT=0;if(off){off=false;note('')}}
+  else if(!offT)offT=setTimeout(()=>{off=true;if(room)note('通信が切れています。ほかの人の更新は、つながり次第反映されます。')},4000)}
+async function resync(){if(!db||!room||busy)return;busy=true;try{await db.reconnect()}catch{}busy=false;peek()}
+async function peek(){if(!db||!room||!gotG)return;const me=ses,at=checked=Date.now(),d=await db.peek(path('game/state')).catch(()=>null);
+  if(!d||me!==ses||seen>=at)return;
+  if(d.length===draws.length&&d.every((n,i)=>n===draws[i]))return;
+  every=3000;setDraws(d,true);resync()}
+async function awake(){try{if(room&&!document.hidden&&(!lock||lock.released))lock=await navigator.wakeLock.request('screen')}catch{}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return hid=Date.now();awake();if(Date.now()-hid>2000)resync()});
+addEventListener('pageshow',e=>{if(e.persisted)resync()});addEventListener('online',resync);
+setInterval(()=>{const now=Date.now();if(!document.hidden&&now-Math.max(seen,checked)>=every)peek()},1000);
+
+function leave(){every=10000;subs.forEach(f=>{try{f()}catch{}});subs=[];room=null;ses={};cards=[];draws=[];gotC=gotG=false;show([]);$('msg').textContent='';fill('',[])}
 function enter(id,name){
   leave();const me=ses;room={id,name};ls.set('room',id);ls.set('past',[{id,name},...ls.get('past',[]).filter(x=>x.id!==id)].slice(0,12));
   $('rid').textContent=fmt(id);$('rname').textContent=name||'';$('gmsg').textContent='';
   const dr=ls.get(key('draft'),null);if(dr)fill(dr.name||'',dr.v||[],dr.editing);
+  awake();
   if(local){cards=order(ls.get(key('cards'),[]));draws=ls.get(key('draws'),[]);note(base());view();return render()}
   note('読み込み中です…');view();render();
-  let off=false;const slow=setTimeout(()=>me===ses&&note('読み込みに時間がかかっています。通信状態を確認してください。'),10000);
-  const ok=()=>{if(ready()){clearTimeout(slow);note(off?'通信が切れています。ほかの人の更新は、つながり次第反映されます。':'')}render()};
+  offline(false);const slow=setTimeout(()=>me===ses&&note('読み込みに時間がかかっています。通信状態を確認してください。'),10000);
+  const ok=()=>{if(ready()){clearTimeout(slow);if(!off)note('')}render()};
   const bad=()=>{clearTimeout(slow);if(me===ses)note('データを読み込めませんでした。ページを開き直してください。')};
   subs=[db.collection(path('cards')).onSnapshot(s=>{if(me!==ses)return;cards=order(s.docs.map(d=>({...d.data(),id:d.id})));if(!s.metadata?.fromCache)gotC=true;ok()},bad),
-   db.doc(path('game/state')).onSnapshot(s=>{if(me!==ses)return;const d=(s.exists&&s.data().draws||[]).filter(n=>Number.isInteger(n)),was=gotG;setDraws(d,was);off=was&&!!s.metadata?.fromCache;if(!s.metadata?.fromCache)gotG=true;ok()},bad)];
+   db.doc(path('game/state')).onSnapshot(s=>{if(me!==ses)return;const d=(s.exists&&s.data().draws||[]).filter(n=>Number.isInteger(n)),was=gotG;setDraws(d,was);seen=Date.now();offline(was&&!!s.metadata?.fromCache);if(!s.metadata?.fromCache)gotG=true;ok()},bad)];
 }
 async function open(raw){const id=raw.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g,''),m=$('gmsg');
   if(id.length!==8)return m.textContent='IDは8文字です。もう一度確認してください。';
+  const known=!local&&ls.get('past',[]).find(x=>x.id===id);if(known)return enter(id,known.name);
   m.textContent='確認しています…';
   try{const d=await find(id);if(!d)return m.textContent=`ID「${fmt(id)}」は見つかりませんでした。`;enter(id,d.name||'')}catch{m.textContent='IDを確認できませんでした。通信状態を確認してください。'}}
 $('op').onsubmit=e=>{e.preventDefault();open($('gid').value)};
@@ -384,7 +402,13 @@ function connect(){
   const c=window.FIREBASE_CONFIG;if(!c?.projectId||!c.apiKey)return null;
   firebase.initializeApp(c);const f=firebase.firestore(),FV=firebase.firestore.FieldValue;
   const wait=p=>Promise.race([p,new Promise(r=>setTimeout(r,8000,'late'))]).then(v=>{if(v==='late'){note('通信待ちです。接続が戻ると自動で保存されるので、このページを閉じないでください。');p.then(()=>note(''),()=>note(deny))}});
-  return{doc:p=>{const d=f.doc(p);return{get:()=>d.get(),set:v=>wait(d.set(v)),add:n=>wait(d.set({draws:FV.arrayUnion(n)},{merge:true})),del:n=>wait(d.set({draws:FV.arrayRemove(n)},{merge:true})),delete:()=>wait(d.delete()),onSnapshot:(a,b)=>d.onSnapshot({includeMetadataChanges:true},a,b)}},
+  return{
+    reconnect:()=>f.disableNetwork().then(()=>f.enableNetwork()),
+    // 常時接続とは別の経路で、番号だけを直接読む（1回につき読み取り1件）
+    peek:async p=>{const a=new AbortController,t=setTimeout(()=>a.abort(),6000);try{
+      const q=await fetch(`https://firestore.googleapis.com/v1/projects/${c.projectId}/databases/(default)/documents/${p}?key=${c.apiKey}`,{cache:'no-store',signal:a.signal});
+      if(q.status===404)return[];if(!q.ok)return null;return((await q.json()).fields?.draws?.arrayValue?.values||[]).map(v=>+v.integerValue)}finally{clearTimeout(t)}},
+    doc:p=>{const d=f.doc(p);return{get:()=>d.get(),set:v=>wait(d.set(v)),add:n=>wait(d.set({draws:FV.arrayUnion(n)},{merge:true})),del:n=>wait(d.set({draws:FV.arrayRemove(n)},{merge:true})),delete:()=>wait(d.delete()),onSnapshot:(a,b)=>d.onSnapshot({includeMetadataChanges:true},a,b)}},
     collection:p=>({onSnapshot:(a,b)=>f.collection(p).onSnapshot({includeMetadataChanges:true},a,b)})}}
 (async()=>{
   try{db=connect()}catch{db=null}
